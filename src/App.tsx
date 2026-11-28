@@ -196,6 +196,10 @@ export default function App() {
   const [shoppingBudget, setShoppingBudget] = useState(3000)
 const [budgetInput, setBudgetInput] = useState('3000')
 const [budgetProducts, setBudgetProducts] = useState<number[]>([])
+// Need-vs-Want Shopping Guardian
+const [shoppingPurpose, setShoppingPurpose] = useState('need')
+const [shoppingReason, setShoppingReason] = useState('')
+const [guardianOpen, setGuardianOpen] = useState(false)
 const [reviewProductId, setReviewProductId] = useState(1)
 const [reviewOpen, setReviewOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
@@ -237,6 +241,14 @@ const [reviewOpen, setReviewOpen] = useState(false)
   const wishlistItems = products.filter(p => wishlist.includes(p.id))
   
   const subtotal = cartItems.reduce((sum,p) => sum + p.price * cart[p.id], 0)
+
+// Hidden Cost Detector - illustrative demo estimates
+const deliveryCharge = subtotal > 0 ? 50 : 0
+const platformFee = subtotal > 0 ? 10 : 0
+const estimatedTax = Math.round(subtotal * 0.05)
+const estimatedTotal =
+  subtotal + deliveryCharge + platformFee + estimatedTax
+
 
   const add = (id: number) => {
     const product = products.find(p => p.id === id)
@@ -311,6 +323,31 @@ const toggleBudgetProduct = (id: number) => {
       : [...old, id]
   )
 }
+
+const evaluateShoppingDecision = () => {
+  if (cartItems.length === 0) {
+    setToast('Add a product to your cart first')
+    return
+  }
+
+  if (shoppingReason.trim().length < 5) {
+    setToast('Please explain why you want these products')
+    return
+  }
+
+  if (shoppingPurpose === 'need' && subtotal <= shoppingBudget) {
+    setToast('Your purchase fits your stated need and budget. Review the details before buying.')
+  } else if (shoppingPurpose === 'need' && subtotal > shoppingBudget) {
+    setToast('Your cart exceeds your budget. Consider removing a product.')
+  } else if (shoppingPurpose === 'want' && subtotal <= shoppingBudget) {
+    setToast('This is an optional purchase within your budget. Consider whether you really want it.')
+  } else {
+    setToast('This optional purchase exceeds your budget. Consider waiting or choosing affordable alternatives.')
+  }
+
+  setGuardianOpen(true)
+}
+
     const askAssistant = (rawMessage?: string) => {
     const message = (rawMessage ?? assistantInput).trim()
 
@@ -886,7 +923,119 @@ const toggleBudgetProduct = (id: number) => {
             </p>
           </div>
 
-          <div className="cart-summary">
+
+<div className="hidden-cost-detector">
+  <div className="hidden-cost-heading">
+    <div>
+      <b>Hidden Cost Detector</b>
+      <small>Estimated checkout breakdown</small>
+    </div>
+    <span>DEMO</span>
+  </div>
+
+  <div className="hidden-cost-row">
+    <span>Product subtotal</span>
+    <b>{money(subtotal)}</b>
+  </div>
+
+  <div className="hidden-cost-row">
+    <span>Estimated delivery</span>
+    <b>{money(deliveryCharge)}</b>
+  </div>
+
+  <div className="hidden-cost-row">
+    <span>Platform fee</span>
+    <b>{money(platformFee)}</b>
+  </div>
+
+  <div className="hidden-cost-row">
+    <span>Illustrative tax estimate (5%)</span>
+    <b>{money(estimatedTax)}</b>
+  </div>
+
+  <div className="hidden-cost-total">
+    <span>Estimated total</span>
+    <b>{money(estimatedTotal)}</b>
+  </div>
+
+  <p>
+    Demo estimates only. Actual delivery charges, platform fees and
+    applicable taxes may differ. No real checkout calculation is connected.
+  </p>
+</div>
+
+{/* NEED-VS-WANT SHOPPING GUARDIAN */}
+<div className="guardian-panel">
+  <div className="guardian-heading">
+    <div>
+      <b>Need-vs-Want Guardian</b>
+      <small>Make thoughtful shopping decisions</small>
+    </div>
+    <span>DEMO</span>
+  </div>
+
+  <label htmlFor="shopping-purpose">Why are you buying these products?</label>
+  <select
+    id="shopping-purpose"
+    value={shoppingPurpose}
+    onChange={e => {
+      setShoppingPurpose(e.target.value)
+      setGuardianOpen(false)
+    }}
+  >
+    <option value="need">I need these products</option>
+    <option value="want">I simply want these products</option>
+  </select>
+
+  <label htmlFor="shopping-reason">What do you plan to use them for?</label>
+  <textarea
+    id="shopping-reason"
+    value={shoppingReason}
+    onChange={e => {
+      setShoppingReason(e.target.value)
+      setGuardianOpen(false)
+    }}
+    placeholder="Example: I need headphones for online classes..."
+    rows={3}
+  />
+
+  <button
+    className="guardian-button"
+    onClick={evaluateShoppingDecision}
+  >
+    Evaluate my shopping decision
+  </button>
+
+  {guardianOpen && (
+    <div className="guardian-result">
+      <b>Your shopping reflection</b>
+
+      {shoppingPurpose === 'need' && subtotal <= shoppingBudget && (
+        <p>Your cart matches your stated need and is within your budget of {money(shoppingBudget)}. Review the products before deciding.</p>
+      )}
+
+      {shoppingPurpose === 'need' && subtotal > shoppingBudget && (
+        <p>Your cart exceeds your budget by {money(subtotal - shoppingBudget)}. Consider removing a product or adjusting your budget.</p>
+      )}
+
+      {shoppingPurpose === 'want' && subtotal <= shoppingBudget && (
+        <p>This is an optional purchase within your budget. Consider whether these products are worth the expense.</p>
+      )}
+
+      {shoppingPurpose === 'want' && subtotal > shoppingBudget && (
+        <p>This optional purchase exceeds your budget by {money(subtotal - shoppingBudget)}. Consider waiting or choosing affordable alternatives.</p>
+      )}
+
+      <small>Your reason: {shoppingReason}</small>
+    </div>
+  )}
+
+  <p className="guardian-disclaimer">
+    Rule-based demo guidance. This feature does not determine your actual needs or provide financial advice.
+  </p>
+</div>
+
+<div className="cart-summary">
             <div>
               <span>Subtotal</span>
               <b>{money(subtotal)}</b>
