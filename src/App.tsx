@@ -3,7 +3,7 @@ import {
   ArrowRight, Search, Heart, UserRound, ShoppingBag, ShieldCheck,
   Sparkles, SlidersHorizontal, X, Plus, Minus, Trash2, Star,
   Headphones, Shirt, House, Watch, Menu, ChevronDown, Check,
-  Bot, Send, MessageCircle
+  Bot, Send, MessageCircle, Mic
 } from 'lucide-react'
 import './App.css'
 
@@ -188,6 +188,8 @@ function getShoppingRecommendations(message: string) {
 export default function App() {
   const [category, setCategory] = useState('All Products')
   const [query, setQuery] = useState('')
+  const [isListening, setIsListening] = useState(false)
+  const [voiceLanguage, setVoiceLanguage] = useState('en-IN')
   const [sort, setSort] = useState('featured')
   const [cart, setCart] = useState<Record<number, number>>({})
   const [wishlist, setWishlist] = useState<number[]>([])
@@ -249,6 +251,39 @@ const estimatedTax = Math.round(subtotal * 0.05)
 const estimatedTotal =
   subtotal + deliveryCharge + platformFee + estimatedTax
 
+
+const startVoiceSearch = () => {
+  const browser = window as any
+  const SpeechRecognition =
+    browser.SpeechRecognition || browser.webkitSpeechRecognition
+
+  if (!SpeechRecognition) {
+    setToast('Voice search is not supported in this browser. Try Chrome.')
+    return
+  }
+
+  const recognition = new SpeechRecognition()
+recognition.lang = voiceLanguage
+  recognition.continuous = false
+  recognition.interimResults = false
+
+  recognition.onstart = () => setIsListening(true)
+
+  recognition.onresult = (event: any) => {
+    const spokenText = event.results[0][0].transcript
+    setQuery(spokenText)
+    setToast(`Searching for: ${spokenText}`)
+  }
+
+  recognition.onerror = () => {
+    setToast('Voice search failed. Please try again.')
+    setIsListening(false)
+  }
+
+  recognition.onend = () => setIsListening(false)
+
+  recognition.start()
+}
 
   const add = (id: number) => {
     const product = products.find(p => p.id === id)
@@ -726,7 +761,41 @@ const evaluateShoppingDecision = () => {
             <div className="catalogue-meta"><b>{filtered.length}</b> products found</div>
           </div>
           <div className="catalogue-toolbar">
-            <div className="search-box"><Search size={18}/><input id="product-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search products, brands or categories..."/>{query && <button onClick={() => setQuery('')} aria-label="Clear search"><X size={16}/></button>}</div>
+<select
+  className="voice-language-select"
+  value={voiceLanguage}
+  onChange={e => setVoiceLanguage(e.target.value)}
+  aria-label="Voice search language"
+>
+  <option value="en-IN">English</option>
+  <option value="hi-IN">हिन्दी</option>
+  <option value="te-IN">తెలుగు</option>
+</select>
+<div className="search-box">
+  <Search size={18}/>
+
+  <input
+    id="product-search"
+    value={query}
+    onChange={e => setQuery(e.target.value)}
+    placeholder="Search products, brands or categories..."
+  />
+
+  {query && (
+    <button onClick={() => setQuery('')} aria-label="Clear search">
+      <X size={16}/>
+    </button>
+  )}
+
+  <button
+    className="voice-search-button"
+    onClick={startVoiceSearch}
+    aria-label="Search using voice"
+    title="Voice search"
+  >
+    <Mic size={18}/>
+  </button>
+</div>
             <button className={showBudget ? 'filter-button active' : 'filter-button'} onClick={() => setShowBudget(!showBudget)}><SlidersHorizontal size={17}/> Price filter <ChevronDown size={15}/></button>
             <label className="sort-control"><span>Sort by</span><select value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="rating">Highest Rated</option></select></label>
           </div>

@@ -1488,3 +1488,42 @@
   font-size: 10px;
   line-height: 1.6;
 }
+
+.voice-search-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: #eeecff;
+  color: #6855ed;
+  cursor: pointer;
+}
+
+.voice-search-button:hover {
+  background: #ded9ff;
+}
+
+.voice-search-button:focus-visible {
+  outline: 2px solid #6855ed;
+  outline-offset: 3px;
+}
+.voice-language-select {
+  height: 36px;
+  max-width: 105px;
+  padding: 0 8px;
+  border: 1px solid #e3e2ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #29264a;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.voice-language-select:focus {
+  border-color: #6855ed;
+}
