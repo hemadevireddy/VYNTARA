@@ -948,23 +948,30 @@ const evaluateShoppingDecision = () => {
       <span>{budgetProducts.length} selected</span>
     </div>
 
-    <div className="budget-product-grid">
-      {affordableProducts.map(product => (
-        <article className="budget-product" key={product.id}>
-          <img src={product.image} alt={product.name} />
-          <div>
-            <small>{product.brand}</small>
-            <b>{product.name}</b>
-            <strong>{money(product.price)}</strong>
-            <button
-              className={budgetProducts.includes(product.id) ? 'budget-selected' : ''}
-              onClick={() => toggleBudgetProduct(product.id)}
-            >
-              {budgetProducts.includes(product.id) ? '✓ Selected' : '+ Add to plan'}
-            </button>
-          </div>
-        </article>
-      ))}
+    <div className="budget-selected-list">
+      {budgetProducts.length === 0 ? (
+        <p className="budget-empty">
+          No products selected yet. Browse the catalogue and click
+          "Add to Budget" on any product.
+        </p>
+      ) : (
+        budgetProducts.map(id => {
+          const product = products.find(item => item.id === id)
+          if (!product) return null
+          return (
+            <div className="budget-selected-item" key={id}>
+              <img src={product.image} alt={product.name}/>
+              <div>
+                <b>{product.name}</b>
+                <strong>{money(product.price)}</strong>
+              </div>
+              <button onClick={() => toggleBudgetProduct(id)}>
+                Remove
+              </button>
+            </div>
+          )
+        })
+      )}
     </div>
 
     <p className="budget-disclaimer">
@@ -1013,25 +1020,16 @@ const evaluateShoppingDecision = () => {
     <div className="tryon-options">
       <h3>Choose an outfit</h3>
 
-      <div className="tryon-product-grid">
-        {products
-          .filter(product => product.category === 'Fashion')
-          .map(product => (
-            <button
-              type="button"
-              key={product.id}
-              className={`tryon-product ${tryOnProductId === product.id ? 'selected' : ''}`}
-              onClick={() => {
-                setTryOnProductId(product.id)
-                setTryOnResult(null)
-              }}
-            >
-              <img src={product.image} alt={product.name} />
-              <span>{product.name}</span>
-              <b>{money(product.price)}</b>
-              {tryOnProductId === product.id && <Check size={16} />}
-            </button>
-          ))}
+      <div className="tryon-selected-outfit">
+        {products.find(product => product.id === tryOnProductId) ? (
+          <>
+            <span>SELECTED OUTFIT</span>
+            <b>{products.find(product => product.id === tryOnProductId)?.name}</b>
+            <strong>{money(products.find(product => product.id === tryOnProductId)!.price)}</strong>
+          </>
+        ) : (
+          <p>Select a Fashion product from the catalogue using its Try On button.</p>
+        )}
       </div>
 
       <button
@@ -1183,6 +1181,29 @@ const evaluateShoppingDecision = () => {
     >
       {compareIds.includes(product.id) ? 'Selected' : 'Compare'}
     </button>
+
+    <button
+      className={budgetProducts.includes(product.id) ? 'budget-selected' : 'budget-add-button'}
+      onClick={() => {
+        toggleBudgetProduct(product.id)
+        setToast(budgetProducts.includes(product.id) ? 'Removed from budget planner' : 'Added to budget planner')
+      }}
+    >
+      {budgetProducts.includes(product.id) ? '✓ In Budget' : '+ Add to Budget'}
+    </button>
+
+    {product.category === 'Fashion' && (
+      <button
+        className="tryon-card-button"
+        onClick={() => {
+          setTryOnProductId(product.id)
+          setTryOnResult(null)
+          document.getElementById('virtual-tryon')?.scrollIntoView({ behavior: 'smooth' })
+        }}
+      >
+        <Camera size={14}/> Try On
+      </button>
+    )}
 
     <button
       className="view-product-link"
