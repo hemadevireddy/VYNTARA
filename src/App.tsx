@@ -11,8 +11,63 @@ import { getActiveOffers, type VyntaraOffer } from './lib/vyntaraData'
 type Product = {
   id: number; name: string; brand: string; category: string; price: number;
   oldPrice: number; rating: number; reviews: number; tag: string;
-  image: string; description: string; stock: string; sourceUrl?: string; isLive?: boolean
+  image: string;
+  description: string;
+  stock: string;
+  images?: string[];
+  dimensions?: string;
+  weight?: string;
+  material?: string;
+  colour?: string;
+  highlights?: string[];
 }
+
+function ProductGallery({ product }: { product: Product }) {
+  const images = product.images?.length
+    ? product.images
+    : product.image
+      ? [product.image]
+      : []
+  const [activeImage, setActiveImage] = useState(0)
+
+  return (
+    <div className="details-gallery">
+      {images.length > 0 ? (
+        <img
+          className="details-image"
+          src={images[Math.min(activeImage, images.length - 1)]}
+          alt={`${product.name} product view ${activeImage + 1}`}
+        />
+      ) : (
+        <div className="details-image details-image-placeholder">
+          <Camera size={38}/>
+          <span>Product image not available</span>
+        </div>
+      )}
+
+      {images.length > 1 ? (
+        <div className="details-thumbnails">
+          {images.map((image, index) => (
+            <button
+              type="button"
+              key={`${image}-${index}`}
+              className={activeImage === index ? 'details-thumbnail active' : 'details-thumbnail'}
+              onClick={() => setActiveImage(index)}
+              aria-label={`Show product image ${index + 1}`}
+            >
+              <img src={image} alt={`${product.name} view ${index + 1}`}/>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="details-gallery-note">
+          Additional product angles will appear when verified images are provided.
+        </p>
+      )}
+    </div>
+  )
+}
+
 const initialProducts: Product[] = [
   { id: 1, name: 'Soundcore Life Q20i Wireless Headphones', brand: 'Anker', category: 'Electronics', price: 2499, oldPrice: 3999, rating: 4.4, reviews: 2841, tag: 'Best value', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900&q=85', description: 'Hybrid active noise cancellation, immersive sound and long battery life for everyday listening.', stock: 'In stock' },
   { id: 2, name: 'Bluetooth Over-Ear Headphones', brand: 'Sony', category: 'Electronics', price: 2890, oldPrice: 3490, rating: 4.3, reviews: 1950, tag: 'Popular', image: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=900&q=85', description: 'Comfortable over-ear design with clear audio for music, calls and work.', stock: 'In stock' },
@@ -194,45 +249,46 @@ export default function App() {
   }, [])
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-      // Live marketplace search
-  const [liveLoading, setLiveLoading] = useState(false)
-  const [liveError, setLiveError] = useState('')
-  const [liveFetchedAt, setLiveFetchedAt] = useState<string | null>(null)
 
   useEffect(() => {
     const loadProducts = async () => {
-      const { data, error } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name,
-          brand,
-          price,
-          old_price,
-          rating,
-          reviews,
-          tag,
-          image,
-          description,
-          stock,
-          category:categories(name)
-        `)
-        .eq('is_active', true)
-        .order('id', { ascending: true })
+      try {
+        const { data: categoryRows, error: categoryError } = await supabase
+          .from('categories')
+          .select('id, name')
 
-      if (error) {
-        console.error('Could not load Supabase products:', error.message)
-        return
-      }
+        if (categoryError) throw categoryError
 
-      if (data && data.length > 0) {
-        const loadedProducts: Product[] = data.map((row: any) => ({
+        const categoryMap = new Map(
+          (categoryRows ?? []).map((c: any) => [Number(c.id), c.name])
+        )
+
+        const allRows: any[] = []
+        const batchSize = 500
+
+        for (let offset = 0; ; offset += batchSize) {
+          const { data, error } = await supabase
+            .from('products')
+            .select(`
+              id, name, brand, category_id, price, old_price,
+              rating, reviews, tag, image, description, stock
+            `)
+            .eq('is_active', true)
+            .order('id', { ascending: true })
+            .range(offset, offset + batchSize - 1)
+
+          if (error) throw error
+
+          allRows.push(...(data ?? []))
+
+          if (!data || data.length < batchSize) break
+        }
+
+        const loadedProducts: Product[] = allRows.map((row: any) => ({
           id: Number(row.id),
           name: row.name,
           brand: row.brand,
-          category: Array.isArray(row.category)
-            ? row.category[0]?.name ?? 'Other'
-            : row.category?.name ?? 'Other',
+          category: categoryMap.get(Number(row.category_id)) ?? 'Other',
           price: Number(row.price),
           oldPrice: Number(row.old_price ?? row.price),
           rating: Number(row.rating ?? 0),
@@ -240,10 +296,17 @@ export default function App() {
           tag: row.tag ?? '',
           image: row.image ?? '',
           description: row.description ?? '',
-          stock: row.stock ?? 'Available'
+          stock: row.stock ?? 'Availability unverified'
         }))
 
-        setProducts(loadedProducts)
+        if (loadedProducts.length > 0) {
+          setProducts(loadedProducts)
+          console.info(`Vyntara loaded ${loadedProducts.length} products.`)
+        } else {
+          console.warn('No active Supabase products were returned.')
+        }
+      } catch (error) {
+        console.error('Vyntara catalogue loading failed:', error)
       }
     }
 
@@ -293,89 +356,11 @@ const [reviewOpen, setReviewOpen] = useState(false)
     const timer = window.setTimeout(() => setToast(null), 2600)
     return () => window.clearTimeout(timer)
   }, [toast])
-  // Search for real products and add them to the main catalogue
-  const searchLiveMarketplace = async (searchTerm = query) => {
-    const term = searchTerm.trim()
-    if (!term) {
-      setLiveError('Enter a product name to search.')
-      return
-    }
-
-    setLiveLoading(true)
-    setLiveError('')
-
-    const params = new URLSearchParams({
-      q: term,
-      platform: 'Amazon',
-      lat: '17.4968',
-      lon: '78.3614'
-    })
-
-    try {
-      const response = await fetch(`/api/marketplace-search?${params}`)
-      const payload = await response.json()
-
-      if (!response.ok || payload.status !== 'success') {
-        throw new Error(payload.error || 'Product search failed.')
-      }
-
-      const normalized: Product[] = (payload.data?.products ?? []).map(
-        (p: any, index: number) => {
-          const rawId = String(p.id ?? index)
-          let hash = 0
-          for (let i = 0; i < rawId.length; i++) {
-            hash = ((hash << 5) - hash + rawId.charCodeAt(i)) | 0
-          }
-
-          const price = Number(p.offer_price) > 0
-            ? Number(p.offer_price)
-            : Number(p.mrp) || 0
-          const mrp = Number(p.mrp) > 0 ? Number(p.mrp) : price
-
-          return {
-            id: 1000000000 + (Math.abs(hash) % 1000000000),
-            name: p.name ?? 'Unnamed product',
-            brand: p.brand ?? 'Product',
-            category: category === 'All Products' ? 'Electronics' : category,
-            price,
-            oldPrice: Math.max(mrp, price),
-            rating: Number(p.rating) || 0,
-            reviews: Number(p.rating_count) || 0,
-            tag: 'Live product',
-            image: p.images?.[0] ?? '',
-            description: p.description ??
-              'View the product page for full details and availability.',
-            stock: p.available ? 'Availability listed' : 'Check availability',
-            sourceUrl: p.deeplink ?? '',
-            isLive: true
-          }
-        }
-      )
-
-      if (normalized.length === 0) {
-        setLiveError('No products found. Try another search.')
-      } else {
-        setProducts(old => {
-          const ids = new Set(normalized.map(p => p.id))
-          return [...old.filter(p => !ids.has(p.id)), ...normalized]
-        })
-        setLiveFetchedAt(new Date().toLocaleString())
-        setLiveError('')
-      }
-    } catch (error) {
-      setLiveError(
-        error instanceof Error ? error.message : 'Product search failed.'
-      )
-    } finally {
-      setLiveLoading(false)
-    }
-  }
-
   const filtered = useMemo(() => {
     let list = products.filter(p =>
       (category === 'All Products' || p.category === category) &&
       (p.name.toLowerCase().includes(query.toLowerCase()) || p.brand.toLowerCase().includes(query.toLowerCase()) || p.category.toLowerCase().includes(query.toLowerCase())) &&
-      p.price <= maxPrice
+      (!showBudget || p.price <= maxPrice)
     )
     if (sort === 'low') list = [...list].sort((a,b) => a.price-b.price)
     if (sort === 'high') list = [...list].sort((a,b) => b.price-a.price)
@@ -1087,9 +1072,6 @@ const evaluateShoppingDecision = () => {
     value={query}
     onChange={e => setQuery(e.target.value)}
     placeholder="Search products, brands or categories..."
-    onKeyDown={e => {
-      if (e.key === 'Enter') searchLiveMarketplace(query)
-    }}
   />
 
   {query && (
@@ -1107,27 +1089,24 @@ const evaluateShoppingDecision = () => {
     <Mic size={18}/>
   </button>
 </div>
-            <button
-              className="primary-button live-catalogue-search"
-              onClick={() => searchLiveMarketplace(query)}
-              disabled={liveLoading}
-            >
-              {liveLoading ? 'Searching...' : 'Find real products'}
-              <Search size={17}/>
-            </button>
             <button className={showBudget ? 'filter-button active' : 'filter-button'} onClick={() => setShowBudget(!showBudget)}><SlidersHorizontal size={17}/> Price filter <ChevronDown size={15}/></button>
             <label className="sort-control"><span>Sort by</span><select value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="rating">Highest Rated</option></select></label>
           </div>
-          {liveError && <p className="marketplace-error">{liveError}</p>}
-          {liveFetchedAt && (
-            <p className="marketplace-disclaimer">
-              Product listings retrieved {liveFetchedAt}. Prices and availability may change.
-            </p>
-          )}
           {showBudget && <div className="budget-filter"><div><b>Maximum price</b><strong>{money(maxPrice)}</strong></div><input type="range" min="500" max="10000" step="250" value={maxPrice} onChange={e => setMaxPrice(Number(e.target.value))}/><button onClick={() => setMaxPrice(10000)}>Reset</button></div>}
           <div className="category-tabs">{categories.map(({name,icon:Icon}) => <button key={name} className={category === name ? 'category-tab selected' : 'category-tab'} onClick={() => setCategory(name)}><Icon size={17}/>{name}</button>)}</div>
           {filtered.length ? <div className="product-grid">{filtered.map(product => <article className="product-card" key={product.id}>
-            <div className="product-image-wrap"><img src={product.image} alt={product.name} loading="lazy"/><span className="product-tag">{product.tag}</span><button className={wishlist.includes(product.id) ? 'wish-button wished' : 'wish-button'} onClick={() => toggleWish(product.id)} aria-label={wishlist.includes(product.id) ? 'Remove from wishlist' : 'Add to wishlist'}><Heart size={18} fill={wishlist.includes(product.id) ? 'currentColor' : 'none'}/></button></div>
+            <div className="product-image-wrap">
+              {product.image ? (
+                <img src={product.image} alt={product.name} loading="lazy"/>
+              ) : (
+                <div className="product-image-fallback">
+                  <span className="fallback-brand">VYNTARA COLLECTION</span>
+                  <div className="fallback-symbol">✦</div>
+                  <strong>{product.category}</strong>
+                  <span className="fallback-product-name">{product.name}</span>
+                  <small>Discover something exceptional</small>
+                </div>
+              )}<span className="product-tag">{product.tag}</span><button className={wishlist.includes(product.id) ? 'wish-button wished' : 'wish-button'} onClick={() => toggleWish(product.id)} aria-label={wishlist.includes(product.id) ? 'Remove from wishlist' : 'Add to wishlist'}><Heart size={18} fill={wishlist.includes(product.id) ? 'currentColor' : 'none'}/></button></div>
             <div className="product-info"><div className="product-brand">{product.brand} <span>• {product.category}</span></div><h3>{product.name}</h3><div className="rating"><Star size={14} fill="currentColor"/><b>{product.rating}</b><span>({product.reviews.toLocaleString('en-IN')} reviews)</span></div><p className="product-desc">{product.description}</p><div className="product-bottom">
   <div>
     <strong>{money(product.price)}</strong>
@@ -1148,11 +1127,9 @@ const evaluateShoppingDecision = () => {
     >
       View Details <ArrowRight size={14}/>
     </button>
-    {!product.isLive && (
-      <button className="add-button" onClick={() => add(product.id)}>
-        <Plus size={16}/> Add
-      </button>
-    )}
+    <button className="add-button" onClick={() => add(product.id)}>
+      <Plus size={16}/> Add
+    </button>
   </div>
 </div></div>
           </article>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching products</h3><p>Try another search or reset your filters.</p><button className="secondary-button" onClick={() => {setQuery('');setCategory('All Products');setMaxPrice(10000)}}>Clear filters</button></div>}
@@ -1174,11 +1151,7 @@ const evaluateShoppingDecision = () => {
         <X size={21}/>
       </button>
 
-      <img
-        className="details-image"
-        src={selectedProduct.image}
-        alt={selectedProduct.name}
-      />
+      <ProductGallery product={selectedProduct}/>
 
       <div className="details-content">
         <span className="eyebrow">VYNTARA PRODUCT DETAILS</span>
@@ -1196,28 +1169,89 @@ const evaluateShoppingDecision = () => {
 
         <p className="details-rating">
           <Star size={15} fill="currentColor"/>
-          {selectedProduct.rating || 'Not rated'}
-          {selectedProduct.reviews > 0 &&
-            ` · ${selectedProduct.reviews.toLocaleString('en-IN')} reviews`}
+          {selectedProduct.rating > 0
+            ? `${selectedProduct.rating} · ${selectedProduct.reviews.toLocaleString('en-IN')} reviews`
+            : 'Not rated'}
         </p>
 
-        <p className="details-description">
-          {selectedProduct.description}
-        </p>
+        <div className="details-info-block">
+          <h3>About this product</h3>
+          <p className="details-description">
+            {selectedProduct.description || 'A detailed product description has not been provided yet.'}
+          </p>
+          {selectedProduct.highlights?.length ? (
+            <ul className="details-highlights">
+              {selectedProduct.highlights.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="details-muted">
+              Additional product highlights have not been provided.
+            </p>
+          )}
+        </div>
+
+        <div className="details-info-block">
+          <h3>Specifications</h3>
+          <div className="details-specs">
+            <div><span>Brand</span><strong>{selectedProduct.brand || 'Not provided'}</strong></div>
+            <div><span>Category</span><strong>{selectedProduct.category || 'Not provided'}</strong></div>
+            <div><span>Dimensions</span><strong>{selectedProduct.dimensions || 'Not provided'}</strong></div>
+            <div><span>Weight</span><strong>{selectedProduct.weight || 'Not provided'}</strong></div>
+            <div><span>Material</span><strong>{selectedProduct.material || 'Not provided'}</strong></div>
+            <div><span>Colour</span><strong>{selectedProduct.colour || 'Not provided'}</strong></div>
+          </div>
+        </div>
+
+        <div className="details-info-block">
+          <h3>Offers</h3>
+          {vyntaraOffers.filter(offer => offer.product_id === selectedProduct.id).length > 0 ? (
+            vyntaraOffers
+              .filter(offer => offer.product_id === selectedProduct.id)
+              .map(offer => (
+                <div className="details-offer" key={offer.id}>
+                  <strong>{offer.title}</strong>
+                  <p>{offer.description || 'Vyntara catalogue promotion'}</p>
+                  {offer.discount_percent != null && (
+                    <small>
+                      {offer.discount_percent}% illustrative demo promotion.
+                      This is not deducted from the displayed price.
+                    </small>
+                  )}
+                </div>
+              ))
+          ) : (
+            <p className="details-muted">No active product-specific offers.</p>
+          )}
+        </div>
 
         <p className="details-stock">
-          {selectedProduct.stock}
+          Availability: {selectedProduct.stock || 'Unverified'}
+        </p>
+        <p className="details-muted">
+          Product information, prices and availability should be confirmed before purchase.
+          Vyntara checkout is currently a demo.
         </p>
 
-        <button
-          className="primary-button details-add"
-          onClick={() => {
-            add(selectedProduct.id)
-            setSelectedProduct(null)
-          }}
-        >
-          <Plus size={17}/> Add to Vyntara cart
-        </button>
+        <div className="details-actions">
+          <button
+            className="primary-button details-add"
+            onClick={() => add(selectedProduct.id)}
+          >
+            <Plus size={17}/> Add to Cart
+          </button>
+          <button
+            className={wishlist.includes(selectedProduct.id) ? 'details-wishlist saved' : 'details-wishlist'}
+            onClick={() => toggleWish(selectedProduct.id)}
+          >
+            <Heart
+              size={18}
+              fill={wishlist.includes(selectedProduct.id) ? 'currentColor' : 'none'}
+            />
+            {wishlist.includes(selectedProduct.id) ? 'Saved to Wishlist' : 'Add to Wishlist'}
+          </button>
+        </div>
       </div>
     </section>
   </div>
