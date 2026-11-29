@@ -305,10 +305,13 @@ export default function App() {
           setProducts(loadedProducts)
           console.info(`Vyntara loaded ${loadedProducts.length} products.`)
         } else {
-          console.warn('No active Supabase products were returned.')
+          console.error('Supabase returned zero active products.')
+          alert('Supabase connected, but returned ZERO active products.')
         }
-      } catch (error) {
-        console.error('Vyntara catalogue loading failed:', error)
+      } catch (error: any) {
+        const message = error?.message || JSON.stringify(error)
+        console.error('VYNTARA SUPABASE ERROR:', error)
+        alert('PRODUCT LOADING FAILED: ' + message)
       }
     }
 
