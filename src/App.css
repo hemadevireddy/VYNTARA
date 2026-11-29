@@ -1527,3 +1527,199 @@
 .voice-language-select:focus {
   border-color: #6855ed;
 }
+/* Vyntara Virtual Try-On */
+.tryon-section {
+  padding: 75px 5%;
+  background: #f7f7fc;
+}
+
+.tryon-section .section-heading {
+  text-align: center;
+  margin-bottom: 38px;
+}
+
+.tryon-section .section-heading h2 {
+  font-size: 32px;
+  color: #171936;
+  margin: 12px 0;
+}
+
+.tryon-section .section-heading p {
+  color: #77798c;
+}
+
+.tryon-layout {
+  max-width: 1050px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.tryon-upload,
+.tryon-options {
+  background: white;
+  padding: 24px;
+  border: 1px solid #ececf4;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #20204a0a;
+  min-width: 0;
+}
+
+.tryon-preview {
+  width: 100%;
+  height: 340px;
+  border: 2px dashed #d8d5ed;
+  border-radius: 14px;
+  background: #f9f8ff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tryon-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tryon-placeholder {
+  text-align: center;
+  color: #77748f;
+  padding: 20px;
+}
+
+.tryon-placeholder svg {
+  color: #7562ed;
+}
+
+.tryon-placeholder h3 {
+  color: #242342;
+  margin: 14px 0 8px;
+}
+
+.tryon-placeholder p {
+  font-size: 13px;
+}
+
+.tryon-upload-button,
+.tryon-generate-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 13px 16px;
+  margin-top: 18px;
+  border: none;
+  border-radius: 10px;
+  background: #6855ed;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.tryon-upload-button:hover,
+.tryon-generate-button:hover:not(:disabled) {
+  background: #5140ce;
+}
+
+.tryon-generate-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tryon-privacy,
+.tryon-disclaimer {
+  color: #858398;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+.tryon-options h3 {
+  color: #20203e;
+  margin: 0 0 18px;
+}
+
+.tryon-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tryon-product {
+  position: relative;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #ececf4;
+  border-radius: 12px;
+  background: white;
+  text-align: left;
+  cursor: pointer;
+  color: #25243e;
+}
+
+.tryon-product.selected {
+  border: 2px solid #6855ed;
+  background: #f8f6ff;
+}
+
+.tryon-product img {
+  width: 100%;
+  height: 125px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.tryon-product span {
+  display: block;
+  font-size: 12px;
+  margin: 9px 0 5px;
+}
+
+.tryon-product b {
+  font-size: 13px;
+}
+
+.tryon-product svg {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: #6855ed;
+  background: white;
+  border-radius: 50%;
+}
+
+.tryon-demo-result {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f0efff;
+  color: #40358f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tryon-demo-result p {
+  margin: 5px 0 0;
+}
+
+@media (max-width: 700px) {
+  .tryon-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .tryon-section {
+    padding: 48px 16px;
+  }
+
+  .tryon-preview {
+    height: 280px;
+  }
+}

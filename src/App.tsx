@@ -3,17 +3,17 @@ import {
   ArrowRight, Search, Heart, UserRound, ShoppingBag, ShieldCheck,
   Sparkles, SlidersHorizontal, X, Plus, Minus, Trash2, Star,
   Headphones, Shirt, House, Watch, Menu, ChevronDown, Check,
-  Bot, Send, MessageCircle, Mic
+  Bot, Send, MessageCircle, Mic, Camera, Upload
 } from 'lucide-react'
 import './App.css'
-
+import { supabase } from './lib/supabase'
 type Product = {
   id: number; name: string; brand: string; category: string; price: number;
   oldPrice: number; rating: number; reviews: number; tag: string;
   image: string; description: string; stock: string
 }
 
-const products: Product[] = [
+const initialProducts: Product[] = [
   { id: 1, name: 'Soundcore Life Q20i Wireless Headphones', brand: 'Anker', category: 'Electronics', price: 2499, oldPrice: 3999, rating: 4.4, reviews: 2841, tag: 'Best value', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900&q=85', description: 'Hybrid active noise cancellation, immersive sound and long battery life for everyday listening.', stock: 'In stock' },
   { id: 2, name: 'Bluetooth Over-Ear Headphones', brand: 'Sony', category: 'Electronics', price: 2890, oldPrice: 3490, rating: 4.3, reviews: 1950, tag: 'Popular', image: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=900&q=85', description: 'Comfortable over-ear design with clear audio for music, calls and work.', stock: 'In stock' },
   { id: 3, name: 'Smart Fitness Watch Series 5', brand: 'Noise', category: 'Electronics', price: 1799, oldPrice: 2999, rating: 4.1, reviews: 1320, tag: 'Deal', image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900&q=85', description: 'Track daily activity, notifications and workouts with a bright touch display.', stock: 'In stock' },
@@ -122,7 +122,7 @@ type AssistantMessage = {
   productIds?: number[]
 }
 
-function getShoppingRecommendations(message: string) {
+function getShoppingRecommendations(message: string, products: Product[]) {
   const text = message.toLowerCase()
 
   const budgetMatch = text.match(
@@ -186,10 +186,67 @@ function getShoppingRecommendations(message: string) {
 }
 
 export default function App() {
+    const [products, setProducts] = useState<Product[]>(initialProducts)
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      const { data, error } = await supabase
+        .from('products')
+        .select(`
+          id,
+          name,
+          brand,
+          price,
+          old_price,
+          rating,
+          reviews,
+          tag,
+          image,
+          description,
+          stock,
+          category:categories(name)
+        `)
+        .eq('is_active', true)
+        .order('id', { ascending: true })
+
+      if (error) {
+        console.error('Could not load Supabase products:', error.message)
+        return
+      }
+
+      if (data && data.length > 0) {
+        const loadedProducts: Product[] = data.map((row: any) => ({
+          id: Number(row.id),
+          name: row.name,
+          brand: row.brand,
+          category: Array.isArray(row.category)
+            ? row.category[0]?.name ?? 'Other'
+            : row.category?.name ?? 'Other',
+          price: Number(row.price),
+          oldPrice: Number(row.old_price ?? row.price),
+          rating: Number(row.rating ?? 0),
+          reviews: Number(row.reviews ?? 0),
+          tag: row.tag ?? '',
+          image: row.image ?? '',
+          description: row.description ?? '',
+          stock: row.stock ?? 'Available'
+        }))
+
+        setProducts(loadedProducts)
+      }
+    }
+
+    loadProducts()
+  }, [])
   const [category, setCategory] = useState('All Products')
   const [query, setQuery] = useState('')
   const [isListening, setIsListening] = useState(false)
   const [voiceLanguage, setVoiceLanguage] = useState('en-IN')
+  // Virtual Try-On
+const [tryOnImage, setTryOnImage] = useState<string | null>(null)
+const [tryOnProductId, setTryOnProductId] = useState(5)
+const [tryOnLoading, setTryOnLoading] = useState(false)
+const [tryOnResult, setTryOnResult] = useState<string | null>(null)
   const [sort, setSort] = useState('featured')
   const [cart, setCart] = useState<Record<number, number>>({})
   const [wishlist, setWishlist] = useState<number[]>([])
@@ -283,6 +340,31 @@ recognition.lang = voiceLanguage
   recognition.onend = () => setIsListening(false)
 
   recognition.start()
+}
+const handleTryOnUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const file = event.target.files?.[0]
+
+  if (!file) return
+
+  if (!file.type.startsWith('image/')) {
+    setToast('Please upload an image file.')
+    return
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    setToast('Please choose an image smaller than 5 MB.')
+    return
+  }
+
+  const reader = new FileReader()
+
+  reader.onload = () => {
+    setTryOnImage(reader.result as string)
+    setTryOnResult(null)
+    setToast('Photo uploaded successfully.')
+  }
+
+  reader.readAsDataURL(file)
 }
 
   const add = (id: number) => {
@@ -388,7 +470,7 @@ const evaluateShoppingDecision = () => {
 
     if (!message) return
 
-    const recommendation = getShoppingRecommendations(message)
+    const recommendation = getShoppingRecommendations(message, products)
 
     let reply = ''
 
@@ -753,6 +835,100 @@ const evaluateShoppingDecision = () => {
       Budget calculations use sample catalogue prices. Delivery charges and taxes
       are not included.
     </p>
+  </div>
+</section>
+<section className="tryon-section" id="virtual-tryon">
+  <div className="section-heading">
+    <span className="eyebrow">VYNTARA AI STUDIO</span>
+    <h2>Try Before You Buy</h2>
+    <p>Preview your fashion choices with Vyntara Virtual Try-On.</p>
+  </div>
+
+  <div className="tryon-layout">
+    <div className="tryon-upload">
+      <div className="tryon-preview">
+        {tryOnImage ? (
+          <img src={tryOnImage} alt="Your uploaded try-on photo" />
+        ) : (
+          <div className="tryon-placeholder">
+            <Camera size={42} />
+            <h3>Your photo preview</h3>
+            <p>Upload a clear, front-facing photo to get started.</p>
+          </div>
+        )}
+      </div>
+
+      <label className="tryon-upload-button">
+        <Upload size={17} />
+        Upload your photo
+        <input
+          type="file"
+          accept="image/*"
+          onChange={handleTryOnUpload}
+          hidden
+        />
+      </label>
+
+      <p className="tryon-privacy">
+        Your photo is previewed in this browser. It is not sent to an AI service.
+      </p>
+    </div>
+
+    <div className="tryon-options">
+      <h3>Choose an outfit</h3>
+
+      <div className="tryon-product-grid">
+        {products
+          .filter(product => product.category === 'Fashion')
+          .map(product => (
+            <button
+              type="button"
+              key={product.id}
+              className={`tryon-product ${tryOnProductId === product.id ? 'selected' : ''}`}
+              onClick={() => {
+                setTryOnProductId(product.id)
+                setTryOnResult(null)
+              }}
+            >
+              <img src={product.image} alt={product.name} />
+              <span>{product.name}</span>
+              <b>{money(product.price)}</b>
+              {tryOnProductId === product.id && <Check size={16} />}
+            </button>
+          ))}
+      </div>
+
+      <button
+        className="tryon-generate-button"
+        disabled={!tryOnImage || tryOnLoading}
+        onClick={() => {
+          setTryOnLoading(true)
+          setTryOnResult(null)
+
+          setTimeout(() => {
+            setTryOnResult('demo')
+            setTryOnLoading(false)
+          }, 800)
+        }}
+      >
+        <Sparkles size={18} />
+        {tryOnLoading ? 'Preparing preview...' : 'Generate try-on preview'}
+      </button>
+
+      {tryOnResult && (
+        <div className="tryon-demo-result">
+          <Check size={18} />
+          <div>
+            <b>Demo preview ready</b>
+            <p>Your photo and selected outfit are ready for a future AI try-on integration. This demo does not generate a realistic outfit transformation yet.</p>
+          </div>
+        </div>
+      )}
+
+      <p className="tryon-disclaimer">
+        Demo mode: realistic AI outfit generation requires an external virtual try-on service.
+      </p>
+    </div>
   </div>
 </section>
         <section className="catalogue-section" id="catalogue">
