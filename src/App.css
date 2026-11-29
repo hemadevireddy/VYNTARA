@@ -2486,3 +2486,113 @@
   color: #77836f;
   z-index: 1;
 }
+
+/* Unified catalogue actions */
+.budget-add-button,
+.tryon-card-button {
+  border: 1px solid #d8c9a8;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  background: #f7f2e8;
+  color: #51432d;
+}
+
+.budget-add-button:hover,
+.tryon-card-button:hover {
+  background: #e9dfca;
+}
+
+.budget-selected {
+  border: 1px solid #8b9b65;
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: #edf2e5;
+  color: #43552e;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tryon-card-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* Budget planner selected products */
+.budget-selected-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.budget-empty {
+  padding: 20px;
+  border: 1px dashed #c9bea8;
+  border-radius: 12px;
+  color: #777;
+  text-align: center;
+}
+
+.budget-selected-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid #e8e1d5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.budget-selected-item img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.budget-selected-item > div {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.budget-selected-item button {
+  border: 0;
+  background: #f8eeee;
+  color: #a33e3e;
+  border-radius: 7px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.tryon-selected-outfit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid #e8e1d5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.tryon-selected-outfit span {
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  color: #8b795c;
+}
+
+@media (max-width: 600px) {
+  .budget-selected-item {
+    flex-wrap: wrap;
+  }
+
+  .budget-selected-item button {
+    margin-left: auto;
+  }
+}
