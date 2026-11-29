@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import './App.css'
 import { supabase } from './lib/supabase'
+import { getActiveOffers, type VyntaraOffer } from './lib/vyntaraData'
 type Product = {
   id: number; name: string; brand: string; category: string; price: number;
   oldPrice: number; rating: number; reviews: number; tag: string;
@@ -186,6 +187,12 @@ function getShoppingRecommendations(message: string, products: Product[]) {
 
 export default function App() {
     const [products, setProducts] = useState<Product[]>(initialProducts)
+  const [vyntaraOffers, setVyntaraOffers] = useState<VyntaraOffer[]>([])
+
+  useEffect(() => {
+    getActiveOffers().then(setVyntaraOffers)
+  }, [])
+
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
       // Live marketplace search
   const [liveLoading, setLiveLoading] = useState(false)
@@ -1012,7 +1019,51 @@ const evaluateShoppingDecision = () => {
     </div>
   </div>
 </section>
-        <section className="catalogue-section" id="catalogue">
+        
+        <section className="vyntara-offers-section" id="offers">
+          <div className="offers-heading">
+            <div>
+              <div className="eyebrow">SMART SAVINGS · EXCLUSIVE DISCOVERY</div>
+              <h2>Vyntara Festive Deals</h2>
+              <p>Explore special offers from the Vyntara catalogue.</p>
+            </div>
+            <span className="offers-count">{vyntaraOffers.length} ACTIVE OFFERS</span>
+          </div>
+          {vyntaraOffers.length > 0 ? (
+            <div className="vyntara-offers-grid">
+              {vyntaraOffers.map(offer => {
+                const product = products.find(p => p.id === offer.product_id)
+                if (!product) return null
+                return (
+                  <article className="vyntara-offer-card" key={offer.id}>
+                    <span className="offer-label">VYNTARA OFFER</span>
+                    <h3>{offer.title}</h3>
+                    <p>{offer.description || product.name}</p>
+                    {offer.discount_percent != null && (
+                      <strong>{offer.discount_percent}% OFF</strong>
+                    )}
+                    <button onClick={() => setSelectedProduct(product)}>
+                      View product
+                    </button>
+                  </article>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="offers-empty">
+              <span>✦</span>
+              <h3>New offers are coming soon</h3>
+              <p>We're preparing special offers for the Vyntara catalogue.</p>
+              <a href="#catalogue">Explore all products</a>
+            </div>
+          )}
+          <small className="offers-disclaimer">
+            Offers are displayed when published in Vyntara. Product prices and availability
+            should be confirmed before purchase. Checkout is currently a demo.
+          </small>
+        </section>
+
+<section className="catalogue-section" id="catalogue">
           <div className="section-heading">
             <div><div className="eyebrow">CURATED FOR BETTER DECISIONS</div><h2>Explore the catalogue</h2><p>Discover products across categories. Search, filter and compare your options.</p></div>
             <div className="catalogue-meta"><b>{filtered.length}</b> products found</div>
