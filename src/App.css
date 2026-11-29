@@ -2022,3 +2022,33 @@
     height: 200px;
   }
 }
+
+.live-catalogue-search {
+  white-space: nowrap;
+  min-height: 46px;
+}
+
+.view-product-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 12px;
+  border: 1px solid #6855ed;
+  border-radius: 8px;
+  color: #6855ed;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.view-product-link:hover {
+  background: #f0efff;
+}
+
+@media (max-width: 700px) {
+  .live-catalogue-search {
+    width: 100%;
+  }
+}
