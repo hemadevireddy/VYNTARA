@@ -257,7 +257,9 @@ export default function App() {
           .from('categories')
           .select('id, name')
 
-        if (categoryError) throw categoryError
+        if (categoryError) {
+          console.warn('Categories query failed; continuing to load products:', categoryError.message)
+        }
 
         const categoryMap = new Map(
           (categoryRows ?? []).map((c: any) => [Number(c.id), c.name])
