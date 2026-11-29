@@ -12,7 +12,21 @@ type Product = {
   oldPrice: number; rating: number; reviews: number; tag: string;
   image: string; description: string; stock: string
 }
-
+type MarketplaceProduct = {
+  id: string
+  name: string
+  brand: string
+  available: boolean
+  image: string
+  mrp: number
+  offerPrice: number
+  deeplink: string
+  rating: number | null
+  ratingCount: number | null
+  platform: string
+  currency: string
+  sla: string
+}
 const initialProducts: Product[] = [
   { id: 1, name: 'Soundcore Life Q20i Wireless Headphones', brand: 'Anker', category: 'Electronics', price: 2499, oldPrice: 3999, rating: 4.4, reviews: 2841, tag: 'Best value', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900&q=85', description: 'Hybrid active noise cancellation, immersive sound and long battery life for everyday listening.', stock: 'In stock' },
   { id: 2, name: 'Bluetooth Over-Ear Headphones', brand: 'Sony', category: 'Electronics', price: 2890, oldPrice: 3490, rating: 4.3, reviews: 1950, tag: 'Popular', image: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=900&q=85', description: 'Comfortable over-ear design with clear audio for music, calls and work.', stock: 'In stock' },
@@ -187,6 +201,13 @@ function getShoppingRecommendations(message: string, products: Product[]) {
 
 export default function App() {
     const [products, setProducts] = useState<Product[]>(initialProducts)
+      // Live marketplace search
+  const [liveQuery, setLiveQuery] = useState('wireless headphones')
+  const [livePlatform, setLivePlatform] = useState('Amazon')
+  const [liveProducts, setLiveProducts] = useState<MarketplaceProduct[]>([])
+  const [liveLoading, setLiveLoading] = useState(false)
+  const [liveError, setLiveError] = useState('')
+  const [liveFetchedAt, setLiveFetchedAt] = useState<string | null>(null)
 
   useEffect(() => {
     const loadProducts = async () => {
@@ -282,7 +303,75 @@ const [reviewOpen, setReviewOpen] = useState(false)
     const timer = window.setTimeout(() => setToast(null), 2600)
     return () => window.clearTimeout(timer)
   }, [toast])
+  // Search real products from the selected marketplace
+  const searchLiveMarketplace = async () => {
+    if (!liveQuery.trim()) {
+      setLiveError('Please enter a product to search.')
+      return
+    }
 
+    setLiveLoading(true)
+    setLiveError('')
+
+    const params = new URLSearchParams({
+      q: liveQuery.trim(),
+      platform: livePlatform,
+      lat: '17.4968',
+      lon: '78.3614'
+    })
+
+    try {
+      const response = await fetch(
+        `/api/marketplace-search?${params.toString()}`
+      )
+
+      const payload = await response.json()
+
+      if (!response.ok || payload.status !== 'success') {
+        throw new Error(payload.error || 'Marketplace search failed.')
+      }
+
+      const normalized: MarketplaceProduct[] = (
+        payload.data?.products ?? []
+      ).map((p: any) => ({
+        id: String(p.id),
+        name: p.name ?? 'Unnamed product',
+        brand: p.brand ?? '',
+        available: Boolean(p.available),
+        image: p.images?.[0] ?? '',
+        mrp: Number(p.mrp) || 0,
+        offerPrice:
+          Number(p.offer_price) > 0
+            ? Number(p.offer_price)
+            : Number(p.mrp) > 0
+              ? Number(p.mrp)
+              : 0,
+        deeplink: p.deeplink ?? '',
+        rating: p.rating == null ? null : Number(p.rating),
+        ratingCount:
+          p.rating_count == null ? null : Number(p.rating_count),
+        platform: p.platform?.name ?? livePlatform,
+        currency: p.currency ?? 'INR',
+        sla: p.platform?.sla ?? ''
+      }))
+
+      setLiveProducts(normalized)
+      setLiveFetchedAt(new Date().toLocaleString())
+
+      if (normalized.length === 0) {
+        setLiveError('No products found. Try another search.')
+      }
+    } catch (error) {
+      setLiveProducts([])
+      setLiveError(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.'
+      )
+    } finally {
+      setLiveLoading(false)
+    }
+  }
   const filtered = useMemo(() => {
     let list = products.filter(p =>
       (category === 'All Products' || p.category === category) &&
@@ -931,6 +1020,133 @@ const evaluateShoppingDecision = () => {
     </div>
   </div>
 </section>
+        {/* Live Marketplace Discovery */}
+        <section className="marketplace-section" id="marketplace">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">REAL-TIME MARKETPLACE DISCOVERY</div>
+              <h2>Shop across marketplaces</h2>
+              <p>Find real product listings and compare prices from leading shopping platforms.</p>
+            </div>
+          </div>
+
+          <div className="marketplace-search">
+            <input
+              type="text"
+              value={liveQuery}
+              onChange={e => setLiveQuery(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') searchLiveMarketplace()
+              }}
+              placeholder="What are you looking for?"
+              aria-label="Search live marketplace products"
+            />
+
+            <select
+              value={livePlatform}
+              onChange={e => setLivePlatform(e.target.value)}
+              aria-label="Choose marketplace"
+            >
+              <option value="Amazon">Amazon</option>
+              <option value="Flipkart">Flipkart</option>
+              <option value="Myntra">Myntra</option>
+              <option value="Meesho">Meesho</option>
+              <option value="Nykaa">Nykaa</option>
+              <option value="Ajio">AJIO</option>
+            </select>
+
+            <button
+              className="primary-button"
+              onClick={searchLiveMarketplace}
+              disabled={liveLoading}
+            >
+              {liveLoading ? 'Searching...' : 'Search marketplace'}
+              <Search size={17} />
+            </button>
+          </div>
+
+          {liveError && (
+            <p className="marketplace-error">{liveError}</p>
+          )}
+
+          {liveFetchedAt && (
+            <p className="marketplace-disclaimer">
+              Results from {livePlatform} · Retrieved {liveFetchedAt}.
+              Prices and availability may change on the seller's website.
+            </p>
+          )}
+
+          {liveLoading && (
+            <p className="marketplace-status">Finding live products...</p>
+          )}
+
+          {!liveLoading && liveProducts.length > 0 && (
+            <div className="marketplace-grid">
+              {liveProducts.map(product => (
+                <article className="marketplace-product-card" key={product.id}>
+                  <div className="marketplace-product-image">
+                    {product.image ? (
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <ShoppingBag size={36} />
+                    )}
+                  </div>
+
+                  <div className="marketplace-product-info">
+                    <small>{product.platform}</small>
+                    <h3>{product.name}</h3>
+
+                    {product.rating !== null && (
+                      <p className="marketplace-rating">
+                        <Star size={14} />
+                        {product.rating.toFixed(1)}
+                        {product.ratingCount !== null &&
+                          ` (${product.ratingCount.toLocaleString()} ratings)`}
+                      </p>
+                    )}
+
+                    <div className="marketplace-price">
+                      {product.offerPrice > 0
+                        ? `₹${product.offerPrice.toLocaleString('en-IN')}`
+                        : 'Price unavailable'}
+                      {product.mrp > product.offerPrice &&
+                        product.offerPrice > 0 && (
+                          <del>₹{product.mrp.toLocaleString('en-IN')}</del>
+                        )}
+                    </div>
+
+                    <p className={product.available ? 'marketplace-available' : 'marketplace-unavailable'}>
+                      {product.available ? 'Available' : 'Currently unavailable'}
+                    </p>
+
+                    {product.sla && (
+                      <p className="marketplace-delivery">
+                        Delivery: {product.sla}
+                      </p>
+                    )}
+
+                    {product.deeplink && (
+                      <a
+                        className="marketplace-buy-link"
+                        href={product.deeplink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        View on {product.platform}
+                        <ArrowRight size={15} />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
         <section className="catalogue-section" id="catalogue">
           <div className="section-heading">
             <div><div className="eyebrow">CURATED FOR BETTER DECISIONS</div><h2>Explore the catalogue</h2><p>Discover products across categories. Search, filter and compare your options.</p></div>
