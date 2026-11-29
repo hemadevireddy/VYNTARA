@@ -186,6 +186,7 @@ function getShoppingRecommendations(message: string, products: Product[]) {
 
 export default function App() {
     const [products, setProducts] = useState<Product[]>(initialProducts)
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
       // Live marketplace search
   const [liveLoading, setLiveLoading] = useState(false)
   const [liveError, setLiveError] = useState('')
@@ -1090,16 +1091,12 @@ const evaluateShoppingDecision = () => {
       {compareIds.includes(product.id) ? 'Selected' : 'Compare'}
     </button>
 
-    {product.sourceUrl && (
-      <a
-        className="view-product-link"
-        href={product.sourceUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        View Product <ArrowRight size={14}/>
-      </a>
-    )}
+    <button
+      className="view-product-link"
+      onClick={() => setSelectedProduct(product)}
+    >
+      View Details <ArrowRight size={14}/>
+    </button>
     {!product.isLive && (
       <button className="add-button" onClick={() => add(product.id)}>
         <Plus size={16}/> Add
@@ -1109,6 +1106,72 @@ const evaluateShoppingDecision = () => {
 </div></div>
           </article>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching products</h3><p>Try another search or reset your filters.</p><button className="secondary-button" onClick={() => {setQuery('');setCategory('All Products');setMaxPrice(10000)}}>Clear filters</button></div>}
         </section>
+{selectedProduct && (
+  <div className="details-backdrop" onClick={() => setSelectedProduct(null)}>
+    <section
+      className="details-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product details"
+      onClick={e => e.stopPropagation()}
+    >
+      <button
+        className="icon-button details-close"
+        onClick={() => setSelectedProduct(null)}
+        aria-label="Close product details"
+      >
+        <X size={21}/>
+      </button>
+
+      <img
+        className="details-image"
+        src={selectedProduct.image}
+        alt={selectedProduct.name}
+      />
+
+      <div className="details-content">
+        <span className="eyebrow">VYNTARA PRODUCT DETAILS</span>
+        <h2>{selectedProduct.name}</h2>
+        <p className="details-brand">
+          {selectedProduct.brand} · {selectedProduct.category}
+        </p>
+
+        <div className="details-price">
+          <strong>{money(selectedProduct.price)}</strong>
+          {selectedProduct.oldPrice > selectedProduct.price && (
+            <del>{money(selectedProduct.oldPrice)}</del>
+          )}
+        </div>
+
+        <p className="details-rating">
+          <Star size={15} fill="currentColor"/>
+          {selectedProduct.rating || 'Not rated'}
+          {selectedProduct.reviews > 0 &&
+            ` · ${selectedProduct.reviews.toLocaleString('en-IN')} reviews`}
+        </p>
+
+        <p className="details-description">
+          {selectedProduct.description}
+        </p>
+
+        <p className="details-stock">
+          {selectedProduct.stock}
+        </p>
+
+        <button
+          className="primary-button details-add"
+          onClick={() => {
+            add(selectedProduct.id)
+            setSelectedProduct(null)
+          }}
+        >
+          <Plus size={17}/> Add to Vyntara cart
+        </button>
+      </div>
+    </section>
+  </div>
+)}
+
 {compareIds.length > 0 && (
   <section className="compare-section" id="compare">
     <div className="compare-heading">

@@ -2052,3 +2052,121 @@
     width: 100%;
   }
 }
+
+/* Vyntara in-app product details */
+.details-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(12, 13, 35, 0.76);
+  backdrop-filter: blur(5px);
+}
+
+.details-modal {
+  position: relative;
+  width: min(780px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 26px;
+  padding: 28px;
+  border: 1px solid rgba(130, 120, 190, 0.18);
+  border-radius: 22px;
+  background: #fff;
+  color: #25243e;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
+}
+
+.details-image {
+  width: 100%;
+  height: 340px;
+  object-fit: contain;
+  padding: 14px;
+  border-radius: 16px;
+  background: #f7f7fb;
+}
+
+.details-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+.details-content {
+  align-self: center;
+  padding: 14px 4px;
+}
+
+.details-content h2 {
+  margin: 12px 0 8px;
+  font-size: 25px;
+  line-height: 1.3;
+}
+
+.details-brand,
+.details-description,
+.details-stock {
+  color: #737187;
+  line-height: 1.6;
+}
+
+.details-price {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+
+.details-price strong {
+  font-size: 27px;
+  font-weight: 750;
+}
+
+.details-price del {
+  color: #9290a0;
+}
+
+.details-rating {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #a87919;
+  font-weight: 600;
+}
+
+.details-add {
+  width: 100%;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+@media (max-width: 650px) {
+  .details-backdrop {
+    padding: 12px;
+  }
+
+  .details-modal {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 18px;
+  }
+
+  .details-image {
+    height: 210px;
+  }
+
+  .details-content {
+    padding: 8px 2px;
+  }
+
+  .details-content h2 {
+    font-size: 21px;
+  }
+}
+
