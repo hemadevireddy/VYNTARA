@@ -20,6 +20,17 @@ type Product = {
   material?: string;
   colour?: string;
   highlights?: string[];
+  specifications?: Record<string, string>;
+}
+
+type ProductReview = {
+  id: number;
+  reviewer_name: string;
+  review_title: string;
+  review_text: string;
+  rating: number;
+  is_demo: boolean;
+  created_at: string;
 }
 
 function ProductGallery({ product }: { product: Product }) {
@@ -249,6 +260,32 @@ export default function App() {
   }, [])
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [productReviews, setProductReviews] = useState<ProductReview[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadReviews = async () => {
+      setProductReviews([])
+      if (!selectedProduct) return
+
+      const { data, error } = await supabase
+        .from('product_reviews')
+        .select('id, reviewer_name, review_title, review_text, rating, is_demo, created_at')
+        .eq('product_id', selectedProduct.id)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Could not load product reviews:', error.message)
+        return
+      }
+
+      if (!cancelled) setProductReviews((data ?? []) as ProductReview[])
+    }
+
+    loadReviews()
+    return () => { cancelled = true }
+  }, [selectedProduct?.id])
 
   useEffect(() => {
     const loadProducts = async () => {
@@ -273,7 +310,7 @@ export default function App() {
             .from('products')
             .select(`
               id, name, brand, category_id, price, old_price,
-              rating, reviews, tag, image, description, stock
+              rating, reviews, tag, image, description, stock, specifications
             `)
             .eq('is_active', true)
             .order('id', { ascending: true })
@@ -317,7 +354,8 @@ export default function App() {
             tag: row.tag ?? '',
             image: row.image || categoryImages[category] || categoryImages['Other'],
             description: row.description ?? '',
-            stock: row.stock ?? 'Availability unverified'
+            stock: row.stock ?? 'Availability unverified',
+            specifications: row.specifications ?? {}
           }
         })
 
@@ -1220,13 +1258,39 @@ const evaluateShoppingDecision = () => {
         <div className="details-info-block">
           <h3>Specifications</h3>
           <div className="details-specs">
-            <div><span>Brand</span><strong>{selectedProduct.brand || 'Not provided'}</strong></div>
-            <div><span>Category</span><strong>{selectedProduct.category || 'Not provided'}</strong></div>
-            <div><span>Dimensions</span><strong>{selectedProduct.dimensions || 'Not provided'}</strong></div>
-            <div><span>Weight</span><strong>{selectedProduct.weight || 'Not provided'}</strong></div>
-            <div><span>Material</span><strong>{selectedProduct.material || 'Not provided'}</strong></div>
-            <div><span>Colour</span><strong>{selectedProduct.colour || 'Not provided'}</strong></div>
+            {Object.entries(selectedProduct.specifications ?? {}).map(([label, value]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <strong>{String(value)}</strong>
+              </div>
+            ))}
           </div>
+          <p className="details-muted">
+            Specifications are illustrative catalogue information and may require manufacturer verification.
+          </p>
+        </div>
+
+        <div className="details-info-block">
+          <h3>Customer reviews</h3>
+          <p className="details-muted">
+            These are sample demonstration reviews, not verified customer purchases.
+          </p>
+          {productReviews.length > 0 ? (
+            <div className="details-review-list">
+              {productReviews.map(review => (
+                <article className="details-review" key={review.id}>
+                  <div className="details-review-heading">
+                    <strong>{review.review_title}</strong>
+                    <span><Star size={13} fill="currentColor"/> {Number(review.rating).toFixed(1)}/5</span>
+                  </div>
+                  <small>{review.reviewer_name} · Demo review</small>
+                  <p>{review.review_text}</p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="details-muted">No reviews available for this product yet.</p>
+          )}
         </div>
 
         <div className="details-info-block">
