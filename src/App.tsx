@@ -286,20 +286,40 @@ export default function App() {
           if (!data || data.length < batchSize) break
         }
 
-        const loadedProducts: Product[] = allRows.map((row: any) => ({
-          id: Number(row.id),
-          name: row.name,
-          brand: row.brand,
-          category: categoryMap.get(Number(row.category_id)) ?? 'Other',
-          price: Number(row.price),
-          oldPrice: Number(row.old_price ?? row.price),
-          rating: Number(row.rating ?? 0),
-          reviews: Number(row.reviews ?? 0),
-          tag: row.tag ?? '',
-          image: row.image ?? '',
-          description: row.description ?? '',
-          stock: row.stock ?? 'Availability unverified'
-        }))
+        const categoryImages: Record<string, string> = {
+          'Electronics': 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=700',
+          'Fashion': 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=700',
+          'Beauty & Personal Care': 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=700',
+          'Home & Living': 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=700',
+          'Kitchen & Dining': 'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=700',
+          'Footwear': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700',
+          'Sports & Fitness': 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=700',
+          'Books & Stationery': 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=700',
+          'Grocery & Gourmet': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=700',
+          'Accessories': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700',
+          'Baby & Kids': 'https://images.unsplash.com/photo-1519689680058-324335c77eba?w=700',
+          'Automotive': 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=700',
+          'Other': 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=700'
+        }
+
+        const loadedProducts: Product[] = allRows.map((row: any) => {
+          const category = categoryMap.get(Number(row.category_id)) ?? 'Other'
+
+          return {
+            id: Number(row.id),
+            name: row.name,
+            brand: row.brand,
+            category,
+            price: Number(row.price),
+            oldPrice: Number(row.old_price ?? row.price),
+            rating: Number(row.rating ?? 0),
+            reviews: Number(row.reviews ?? 0),
+            tag: row.tag ?? '',
+            image: row.image || categoryImages[category] || categoryImages['Other'],
+            description: row.description ?? '',
+            stock: row.stock ?? 'Availability unverified'
+          }
+        })
 
         if (loadedProducts.length > 0) {
           setProducts(loadedProducts)
