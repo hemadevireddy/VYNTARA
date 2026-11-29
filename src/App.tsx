@@ -352,7 +352,9 @@ export default function App() {
             rating: Number(row.rating ?? 0),
             reviews: Number(row.reviews ?? 0),
             tag: row.tag ?? '',
-            image: row.image || categoryImages[category] || categoryImages['Other'],
+            image: row.image || (row.id
+  ? `https://loremflickr.com/700/700/${encodeURIComponent(category)}?lock=${row.id}`
+  : categoryImages[category] || categoryImages['Other']),
             description: row.description ?? '',
             stock: row.stock ?? 'Availability unverified',
             specifications: row.specifications ?? {}
